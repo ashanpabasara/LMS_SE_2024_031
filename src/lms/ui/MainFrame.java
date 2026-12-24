@@ -2,10 +2,10 @@
 package lms.ui;
 
 import lms.model.*;
-        import lms.service.Library;
+import lms.service.Library;
 
 import javax.swing.*;
-        import javax.swing.table.DefaultTableModel;
+import javax.swing.table.DefaultTableModel;
 import java.awt.*;
 
 /**
@@ -103,4 +103,3 @@ public class MainFrame extends JFrame {
         return "";
     }
 }
-

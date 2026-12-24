@@ -106,6 +106,15 @@ public class Library {
         for (Member m : members) System.out.println(m);
     }
 
+    public boolean hasItem(String id) {
+        for (LibraryItem item : items) {
+            if (item.getId().equals(id)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public List<LibraryItem> getItems() { return items; }
     public List<Member> getMembers() { return members; }
 
