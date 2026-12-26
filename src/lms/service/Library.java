@@ -148,4 +148,12 @@ public class Library {
                 .sorted(Comparator.comparing(LibraryItem::getTitle))
                 .toList();
     }
+
+    public List<String> borrowedBookTitles() {
+        return items.findAll().stream()
+                .filter(item -> item instanceof Book && item.isBorrowed())
+                .map(LibraryItem::getTitle)
+                .sorted(String.CASE_INSENSITIVE_ORDER)
+                .toList();
+    }
 }

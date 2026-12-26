@@ -70,4 +70,8 @@ public class LibraryController {
             throw new IllegalArgumentException(label + " must be a whole number");
         }
     }
+
+    public List<String> borrowedBookTitles() {
+        return library.borrowedBookTitles();
+    }
 }
