@@ -1,5 +1,7 @@
+
 package lms.ui;
 
+import lms.exception.DataAccessException;
 import lms.exception.ItemNotAvailableException;
 import lms.exception.MemberNotFoundException;
 import lms.model.*;
@@ -8,9 +10,11 @@ import lms.service.LibraryController;
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
 import java.awt.*;
+import java.util.List;
 
 /**
- * MainFrame - Week 10: adds search, loan report and borrowed books.
+ * MainFrame - Week 11:
+ * Adds New Member and Loan History features.
  */
 public class MainFrame extends JFrame {
 
@@ -24,6 +28,7 @@ public class MainFrame extends JFrame {
 
     private final JComboBox<String> typeBox =
             new JComboBox<>(new String[]{"Book", "DVD", "Magazine"});
+
     private final JComboBox<String> memberBox = new JComboBox<>();
 
     private final JButton addButton = new JButton("Add Item");
@@ -32,16 +37,22 @@ public class MainFrame extends JFrame {
     private final JButton reportButton = new JButton("Loan Report");
     private final JButton borrowedBooksButton = new JButton("Borrowed Books");
 
+    // Week 11 buttons
+    private final JButton newMemberButton = new JButton("New Member...");
+    private final JButton loanHistoryButton = new JButton("Loan History");
+
     private final JTextField searchField = new JTextField(16);
     private final JButton searchButton = new JButton("Search");
 
     private final JLabel statusLabel = new JLabel(" Ready");
 
     public MainFrame(LibraryController controller) {
+
         super("Library Management System");
         this.controller = controller;
 
-        // ---- table (CENTER) ----
+        // ---- TABLE (CENTER) ----
+
         String[] columns = {"ID", "Title", "Type", "Detail", "Status"};
 
         tableModel = new DefaultTableModel(columns, 0) {
@@ -54,11 +65,13 @@ public class MainFrame extends JFrame {
         table = new JTable(tableModel);
         table.setRowHeight(24);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+
         table.getColumnModel().getColumn(1).setPreferredWidth(200);
         table.getColumnModel().getColumn(3).setPreferredWidth(140);
         table.getColumnModel().getColumn(4).setPreferredWidth(190);
 
-        // ---- form (WEST) ----
+        // ---- FORM (WEST) ----
+
         JPanel form = new JPanel(new GridLayout(0, 2, 6, 8));
         form.setBorder(BorderFactory.createTitledBorder("New item"));
 
@@ -81,7 +94,8 @@ public class MainFrame extends JFrame {
         west.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 4));
         west.add(form, BorderLayout.NORTH);
 
-        // ---- title and search (NORTH) ----
+        // ---- TITLE AND SEARCH (NORTH) ----
+
         JLabel heading = new JLabel(
                 "Library Management System",
                 SwingConstants.CENTER
@@ -91,16 +105,19 @@ public class MainFrame extends JFrame {
         heading.setBorder(BorderFactory.createEmptyBorder(10, 0, 6, 0));
 
         JPanel searchBar = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 2));
+
         searchBar.add(new JLabel("Search:"));
         searchBar.add(searchField);
         searchBar.add(searchButton);
 
         JPanel north = new JPanel(new BorderLayout());
+
         north.add(heading, BorderLayout.NORTH);
         north.add(searchBar, BorderLayout.CENTER);
 
-        // ---- buttons and member picker (SOUTH) ----
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 6));
+        // ---- BUTTONS AND MEMBER PICKER (SOUTH) ----
+
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 6));
 
         buttons.add(new JLabel("Member:"));
         buttons.add(memberBox);
@@ -109,11 +126,17 @@ public class MainFrame extends JFrame {
         buttons.add(reportButton);
         buttons.add(borrowedBooksButton);
 
+        // Week 11 buttons
+        buttons.add(newMemberButton);
+        buttons.add(loanHistoryButton);
+
         JPanel south = new JPanel(new BorderLayout());
+
         south.add(statusLabel, BorderLayout.WEST);
         south.add(buttons, BorderLayout.EAST);
 
-        // ---- main layout ----
+        // ---- MAIN LAYOUT ----
+
         setLayout(new BorderLayout());
 
         add(north, BorderLayout.NORTH);
@@ -124,7 +147,7 @@ public class MainFrame extends JFrame {
         wireEvents();
 
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(1100, 480);
+        setSize(1350, 520);
         setLocationRelativeTo(null);
 
         loadMembers();
@@ -134,6 +157,7 @@ public class MainFrame extends JFrame {
     // ------------------------------------------------------------------
     // EVENTS
     // ------------------------------------------------------------------
+
     private void wireEvents() {
 
         addButton.addActionListener(e -> onAdd());
@@ -155,7 +179,7 @@ public class MainFrame extends JFrame {
                 )
         );
 
-        // Task 5: Display borrowed book titles alphabetically
+        // Week 10: Borrowed book titles alphabetically
         borrowedBooksButton.addActionListener(e -> {
 
             String books = String.join(
@@ -170,18 +194,27 @@ public class MainFrame extends JFrame {
                     JOptionPane.INFORMATION_MESSAGE
             );
         });
+
+        // Week 11: New Member
+        newMemberButton.addActionListener(e -> onNewMember());
+
+        // Week 11: Loan History
+        loanHistoryButton.addActionListener(e -> onLoanHistory());
     }
 
     // ------------------------------------------------------------------
     // ADD ITEM
     // ------------------------------------------------------------------
+
     private void onAdd() {
+
         try {
+
             controller.addItem(
                     (String) typeBox.getSelectedItem(),
                     idField.getText().trim(),
-                    titleField.getText(),
-                    detailField.getText()
+                    titleField.getText().trim(),
+                    detailField.getText().trim()
             );
 
             setStatus("Added " + titleField.getText().trim());
@@ -192,7 +225,12 @@ public class MainFrame extends JFrame {
 
             refreshTable();
 
+        } catch (DataAccessException ex) {
+
+            showError("Database Error", ex.getMessage());
+
         } catch (IllegalArgumentException ex) {
+
             showError("Cannot add item", ex.getMessage());
         }
     }
@@ -200,54 +238,196 @@ public class MainFrame extends JFrame {
     // ------------------------------------------------------------------
     // BORROW ITEM
     // ------------------------------------------------------------------
+
     private void onBorrow() {
+
         String itemId = selectedItemId();
 
         if (itemId == null) return;
 
-        String memberId = ((String) memberBox.getSelectedItem()).split(" - ")[0];
+        String selectedMember = (String) memberBox.getSelectedItem();
+
+        if (selectedMember == null) {
+            showError("No Members", "Please add a member first.");
+            return;
+        }
+
+        String memberId = selectedMember.split(" - ")[0];
 
         try {
+
             controller.borrow(itemId, memberId);
 
             setStatus(itemId + " borrowed by " + memberId);
             refreshTable();
 
         } catch (ItemNotAvailableException ex) {
+
             showError("Cannot borrow", ex.getMessage());
 
         } catch (MemberNotFoundException ex) {
+
             showError("Unknown member", ex.getMessage());
+
+        } catch (DataAccessException ex) {
+
+            showError("Database Error", ex.getMessage());
         }
     }
 
     // ------------------------------------------------------------------
     // RETURN ITEM
     // ------------------------------------------------------------------
+
     private void onReturn() {
+
         String itemId = selectedItemId();
 
         if (itemId == null) return;
 
         try {
+
             controller.giveBack(itemId);
 
             setStatus(itemId + " returned");
             refreshTable();
 
         } catch (ItemNotAvailableException ex) {
+
             showError("Cannot return", ex.getMessage());
+
+        } catch (DataAccessException ex) {
+
+            showError("Database Error", ex.getMessage());
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // WEEK 11: NEW MEMBER
+    // ------------------------------------------------------------------
+
+    private void onNewMember() {
+
+        JTextField memberIdField = new JTextField(12);
+        JTextField nameField = new JTextField(12);
+
+        JComboBox<String> memberTypeBox =
+                new JComboBox<>(new String[]{"Student", "Staff"});
+
+        JPanel panel = new JPanel(new GridLayout(0, 2, 6, 8));
+
+        panel.add(new JLabel("Member ID:"));
+        panel.add(memberIdField);
+
+        panel.add(new JLabel("Member Name:"));
+        panel.add(nameField);
+
+        panel.add(new JLabel("Member Type:"));
+        panel.add(memberTypeBox);
+
+        int result = JOptionPane.showConfirmDialog(
+                this,
+                panel,
+                "New Member",
+                JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.PLAIN_MESSAGE
+        );
+
+        if (result != JOptionPane.OK_OPTION) return;
+
+        String id = memberIdField.getText().trim();
+        String name = nameField.getText().trim();
+        String type = (String) memberTypeBox.getSelectedItem();
+
+        try {
+
+            controller.addMember(type, id, name);
+
+            // Refresh member dropdown
+            loadMembers();
+
+            setStatus("Added member: " + name);
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    "Member added successfully!",
+                    "Success",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
+
+        } catch (DataAccessException ex) {
+
+            showError("Database Error", ex.getMessage());
+
+        } catch (IllegalArgumentException ex) {
+
+            showError("Cannot add member", ex.getMessage());
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // WEEK 11: LOAN HISTORY
+    // ------------------------------------------------------------------
+
+    private void onLoanHistory() {
+
+        try {
+
+            List<String[]> history = controller.loanHistory();
+
+            String[] columns = {
+                    "Borrowed At",
+                    "Item Title",
+                    "Member Name",
+                    "Returned At"
+            };
+
+            DefaultTableModel historyModel =
+                    new DefaultTableModel(columns, 0) {
+
+                        @Override
+                        public boolean isCellEditable(int row, int col) {
+                            return false;
+                        }
+                    };
+
+            for (String[] record : history) {
+                historyModel.addRow(record);
+            }
+
+            JTable historyTable = new JTable(historyModel);
+
+            historyTable.setRowHeight(24);
+            historyTable.setAutoResizeMode(JTable.AUTO_RESIZE_ALL_COLUMNS);
+
+            JScrollPane scrollPane = new JScrollPane(historyTable);
+            scrollPane.setPreferredSize(new Dimension(750, 300));
+
+            JOptionPane.showMessageDialog(
+                    this,
+                    history.isEmpty()
+                            ? new JLabel("No loan history available.")
+                            : scrollPane,
+                    "Loan History",
+                    JOptionPane.INFORMATION_MESSAGE
+            );
+
+        } catch (DataAccessException ex) {
+
+            showError("Database Error", ex.getMessage());
         }
     }
 
     // ------------------------------------------------------------------
     // HELPERS
     // ------------------------------------------------------------------
+
     private String selectedItemId() {
 
         int row = table.getSelectedRow();
 
         if (row < 0) {
+
             JOptionPane.showMessageDialog(
                     this,
                     "Select a row in the table first.",
@@ -258,10 +438,14 @@ public class MainFrame extends JFrame {
             return null;
         }
 
-        return (String) tableModel.getValueAt(row, 0);
+        // Convert view row to model row if sorting is added later
+        int modelRow = table.convertRowIndexToModel(row);
+
+        return (String) tableModel.getValueAt(modelRow, 0);
     }
 
     private void showError(String title, String message) {
+
         JOptionPane.showMessageDialog(
                 this,
                 message,
@@ -277,6 +461,7 @@ public class MainFrame extends JFrame {
     }
 
     private void loadMembers() {
+
         memberBox.removeAllItems();
 
         for (Member m : controller.getMembers()) {
@@ -285,6 +470,7 @@ public class MainFrame extends JFrame {
     }
 
     private void refreshTable() {
+
         tableModel.setRowCount(0);
 
         for (LibraryItem item : controller.search(searchField.getText())) {

@@ -22,6 +22,14 @@ public class LibraryController {
         this.loanDAO = loanDAO;
     }
 
+    public List<String> borrowedBookTitles() {
+        return library.getItems().stream()
+                .filter(item -> item instanceof Book && item.isBorrowed())
+                .map(LibraryItem::getTitle)
+                .sorted()
+                .toList();
+    }
+
     /** Start-up: rebuild the in-memory model from the database. */
     public void loadFromDatabase() {
         for (LibraryItem item : itemDAO.findAll()) library.addItem(item);
