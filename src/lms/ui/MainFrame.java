@@ -6,6 +6,7 @@ import lms.exception.ItemNotAvailableException;
 import lms.exception.MemberNotFoundException;
 import lms.model.*;
 import lms.service.LibraryController;
+import lms.service.OverdueChecker;
 
 import javax.swing.*;
 import javax.swing.table.DefaultTableModel;
@@ -45,6 +46,7 @@ public class MainFrame extends JFrame {
     private final JButton searchButton = new JButton("Search");
 
     private final JLabel statusLabel = new JLabel(" Ready");
+    private final JLabel overdueLabel = new JLabel("Overdue loans: checking...");
 
     public MainFrame(LibraryController controller) {
 
@@ -132,7 +134,12 @@ public class MainFrame extends JFrame {
 
         JPanel south = new JPanel(new BorderLayout());
 
-        south.add(statusLabel, BorderLayout.WEST);
+        JPanel statusPanel = new JPanel(new FlowLayout(FlowLayout.LEFT));
+
+        statusPanel.add(statusLabel);
+        statusPanel.add(overdueLabel);
+
+        south.add(statusPanel, BorderLayout.WEST);
         south.add(buttons, BorderLayout.EAST);
 
         // ---- MAIN LAYOUT ----
@@ -152,6 +159,13 @@ public class MainFrame extends JFrame {
 
         loadMembers();
         refreshTable();
+        // Start background overdue checker
+        OverdueChecker.start(controller, 5000, count ->
+                SwingUtilities.invokeLater(() ->
+                        overdueLabel.setText("Overdue loans: " + count)
+                )
+        );
+
     }
 
     // ------------------------------------------------------------------

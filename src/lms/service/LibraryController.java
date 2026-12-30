@@ -109,4 +109,8 @@ public class LibraryController {
             throw new IllegalArgumentException(label + " must be a whole number");
         }
     }
+    public int countOverdue() {
+        int days = Integer.getInteger("lms.loan.days", 0);
+        return loanDAO.countOverdue(days);
+    }
 }
