@@ -27,26 +27,26 @@ public class Library {
 
     // ---- from Week 3 (unchanged) ----
 
-    public void addItem(LibraryItem item) {
+    public synchronized void addItem(LibraryItem item) {
         items.add(item);
     }
 
-    public void addItem(Book book) {
+    public synchronized void addItem(Book book) {
         items.add(book);
     }
 
-    public void addItem(DVD dvd) {
+    public synchronized void addItem(DVD dvd) {
         items.add(dvd);
     }
 
-    public void addMember(Member member) { members.add(member); }
+    public synchronized void addMember(Member member) { members.add(member); }
 
     /** True if an item with this id already exists (used to reject duplicates). */
-    public boolean hasItem(String itemId) {
+    public synchronized boolean hasItem(String itemId) {
         return items.exists(itemId);
     }
 
-    public void printAllLateFees(int daysLate) {
+    public synchronized void printAllLateFees(int daysLate) {
         System.out.println("--- Late fees if " + daysLate + " day(s) late ---");
         for (LibraryItem item : items.findAll()) {
             System.out.println(item.getTitle() + ": " + item.calculateLateFee(daysLate));
@@ -60,32 +60,32 @@ public class Library {
      * This method would work for anything that promises to be loanable,
      * even a class that is not a LibraryItem at all.
      */
-    public void lend(Loanable thing, Member member) throws ItemNotAvailableException {
+    public synchronized void lend(Loanable thing, Member member) throws ItemNotAvailableException {
         thing.loan(member);
     }
 
     // ---- NEW in Week 5 ----
 
     /** Looks a member up by id. Throws the UNCHECKED MemberNotFoundException. */
-    public Member findMember(String memberId) {
+    public synchronized Member findMember(String memberId) {
         return members.findById(memberId).orElseThrow(() -> new MemberNotFoundException(memberId));
     }
 
     /** Looks an item up by id. Throws the CHECKED ItemNotAvailableException. */
-    public LibraryItem findItem(String itemId) throws ItemNotAvailableException {
+    public synchronized LibraryItem findItem(String itemId) throws ItemNotAvailableException {
         Optional<LibraryItem> found = items.findById(itemId);
         if (found.isEmpty()) throw new ItemNotAvailableException("No item with id '" + itemId + "'");
         return found.get();
     }
 
     /** The one-stop "borrow" operation the GUI will call later. */
-    public void borrowItem(String itemId, String memberId) throws ItemNotAvailableException {
+    public synchronized void borrowItem(String itemId, String memberId) throws ItemNotAvailableException {
         Member member = findMember(memberId);
         LibraryItem item = findItem(itemId);
         item.loan(member);
     }
 
-    public void returnItem(String itemId) throws ItemNotAvailableException {
+    public synchronized void returnItem(String itemId) throws ItemNotAvailableException {
         findItem(itemId).returnItem();
     }
 
@@ -93,7 +93,7 @@ public class Library {
      * Only some items are Reservable. Checking for the INTERFACE (not for
      * Book) means a future Reservable class works here with no changes.
      */
-    public void reserveIfPossible(LibraryItem item, Member member) {
+    public synchronized void reserveIfPossible(LibraryItem item, Member member) {
         if (item instanceof Reservable r) {
             r.reserve(member);
         } else {
@@ -102,7 +102,7 @@ public class Library {
     }
 
     /** Prints members ranked by activity, using Member's compareTo(). */
-    public void printMembersByActivity() {
+    public synchronized void printMembersByActivity() {
         List<Member> sorted = members.findAll();
         Collections.sort(sorted);
         System.out.println("--- Members ranked by activity ---");
@@ -111,23 +111,23 @@ public class Library {
         }
     }
 
-    public void listItems() {
+    public synchronized void listItems() {
         System.out.println("--- Items in the library ---");
         for (LibraryItem item : items.findAll()) System.out.println(item);
     }
 
-    public void listMembers() {
+    public synchronized void listMembers() {
         System.out.println("--- Registered members ---");
         for (Member m : members.findAll()) System.out.println(m);
     }
 
-    public List<LibraryItem> getItems() { return items.findAll(); }
-    public List<Member> getMembers() { return members.findAll(); }
+    public synchronized List<LibraryItem> getItems() { return items.findAll(); }
+    public synchronized List<Member> getMembers() { return members.findAll(); }
 
     // ---- NEW in Week 10: streams ----
 
     /** Case-insensitive search in title, id, or author (for books). */
-    public List<LibraryItem> search(String text) {
+    public synchronized List<LibraryItem> search(String text) {
         String q = text.trim().toLowerCase();
         return items.search(i -> i.getTitle().toLowerCase().contains(q)
                 || i.getId().toLowerCase().contains(q)
@@ -135,21 +135,21 @@ public class Library {
     }
 
     /** Map: member name -> number of items currently on loan. */
-    public Map<String, Long> loansPerMember() {
+    public synchronized Map<String, Long> loansPerMember() {
         return items.findAll().stream()
                 .filter(LibraryItem::isBorrowed)
                 .collect(Collectors.groupingBy(i -> i.getBorrower().getName(), TreeMap::new, Collectors.counting()));
     }
 
     /** All items that are currently available, sorted by title. */
-    public List<LibraryItem> availableItems() {
+    public synchronized List<LibraryItem> availableItems() {
         return items.findAll().stream()
                 .filter(i -> !i.isBorrowed())
                 .sorted(Comparator.comparing(LibraryItem::getTitle))
                 .toList();
     }
 
-    public List<String> borrowedBookTitles() {
+    public synchronized List<String> borrowedBookTitles() {
         return items.findAll().stream()
                 .filter(item -> item instanceof Book && item.isBorrowed())
                 .map(LibraryItem::getTitle)
